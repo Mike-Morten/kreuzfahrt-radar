@@ -113,8 +113,14 @@ def analyse(con, today: date | None = None) -> dict:
             "SELECT trip_code, snapshot_date, price_pp, price_pp_with_flight, cabin_type, cabin_name, tariff "
             "FROM prices"):
         t = trips.get(code)
+        if t is not None and t["brand"] == "Mein Schiff" and pp is not None and pp == pf:
+            pp = None   # Mein Schiff: Ab-Preis = Flugpreis heißt "nur mit Flug buchbar"
         if t is not None and (pp is not None or pf is not None):
-            t["hist"][day] = pp if pp is not None else pf
+            # Preise ohne und mit Flug getrennt halten, sonst entstehen Schein-Rabatte
+            if pp is not None:
+                t.setdefault("h_pp", {})[day] = pp
+            if pf is not None:
+                t.setdefault("h_pf", {})[day] = pf
             t["flight_only_" + day] = pp is None
             key = ctype if t["brand"] == "Mein Schiff" else tariff
             t["cab"][day] = (key or "", cname or tariff or "")
@@ -129,11 +135,13 @@ def analyse(con, today: date | None = None) -> dict:
     current = []
     for t in trips.values():
         b_last = brand_last.get(t["brand"])
-        if not b_last or b_last not in t["hist"]:
+        if not b_last or ("flight_only_" + b_last) not in t:
             continue
         r = ref_for(b_last)
-        t["now"] = t["hist"][b_last]
         t["flight_only"] = t.get("flight_only_" + b_last, False)
+        # Verlauf in derselben Preisart wie heute (ohne Flug, sonst inkl. Flug)
+        t["hist"] = t.get("h_pf", {}) if t["flight_only"] else t.get("h_pp", {})
+        t["now"] = t["hist"][b_last]
         t["before"] = t["hist"].get(r) if r else None
         older = [v for d, v in t["hist"].items() if d < b_last]
         t["prev_min"] = min(older) if older else None
@@ -216,14 +224,14 @@ def build_mail(a: dict, anrede: str) -> tuple[str, str, str]:
     merk_down = [t for t in a.get("merk", []) if t["delta"] < 0 and not t["flag"]]
     if merk_down:
         t = min(merk_down, key=lambda t: t["delta"])
-        betreff = f"Kreuzfahrt-Radar: Deine gemerkte Reise „{t['title']}“ ist {eur(-t['delta'])} günstiger"
+        betreff = f"Kreuzfahrt-Radar: Eure gemerkte Reise „{t['title']}“ ist {eur(-t['delta'])} günstiger"
     elif a["drops"]:
         top = a["drops"][0]
         betreff = f"Kreuzfahrt-Radar: {e(top['title'])} jetzt {eur(-top['delta'])} günstiger"
     elif a["records"]:
         betreff = f"Kreuzfahrt-Radar: {len(a['records'])} Reisen mit neuem Tiefstpreis"
     else:
-        betreff = "Kreuzfahrt-Radar: Dein Wochenüberblick"
+        betreff = "Kreuzfahrt-Radar: Euer Wochenüberblick"
     betreff = html.unescape(betreff)
 
     parts = []
@@ -243,7 +251,7 @@ def build_mail(a: dict, anrede: str) -> tuple[str, str, str]:
                       f'background:{SAND};border-radius:6px;padding:2px 8px">Tiefstpreis</span>')
             return x
         sub = f"Preis im Vergleich zum {since}" if since else "Aktuelle Preise"
-        parts.append(_section("Deine Merkliste", sub, "".join(_trip_html(t, merk_extra(t)) for t in a["merk"])))
+        parts.append(_section("Eure Merkliste", sub, "".join(_trip_html(t, merk_extra(t)) for t in a["merk"])))
     if a["drops"]:
         rows = "".join(_trip_html(t, (
             f'<span style="font-size:14px;color:{MUTED};text-decoration:line-through;margin-left:6px">{eur(t["before"])}</span>'
@@ -289,7 +297,7 @@ def build_mail(a: dict, anrede: str) -> tuple[str, str, str]:
   <tr><td style="background:{SEA};border-radius:14px;padding:24px 22px;color:#fff">
     <div style="font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:{SAND}">Wochenbrief · {d_short(a['last'])}</div>
     <div style="font-family:Georgia,serif;font-size:28px;font-weight:700;margin:6px 0 8px">Kreuzfahrt-Radar</div>
-    <div style="font-size:15px;color:#d5e2ee;line-height:1.5">{e(anrede)}hier ist dein Überblick über die Preise bei Mein Schiff und AIDA.</div>
+    <div style="font-size:15px;color:#d5e2ee;line-height:1.5">{e(anrede)}hier ist euer Überblick über die Preise bei Mein Schiff und AIDA.</div>
   </td></tr>
   {''.join(parts)}
   <tr><td align="center" style="padding:26px 0 8px">
@@ -301,7 +309,7 @@ def build_mail(a: dict, anrede: str) -> tuple[str, str, str]:
 </table></td></tr></table></body></html>"""
 
     # Text-Version für Mailprogramme ohne HTML
-    lines = [f"Kreuzfahrt-Radar – Wochenbrief vom {d_short(a['last'])}", "", f"{anrede}hier ist dein Überblick.", ""]
+    lines = [f"Kreuzfahrt-Radar – Wochenbrief vom {d_short(a['last'])}", "", f"{anrede}hier ist euer Überblick.", ""]
     if a.get("merk"):
         lines += ["Deine Merkliste:"] + [
             f"- {t['title']} ({t['brand']}, ab {d_short(t['date_from'])}): {eur(t['now'])}"

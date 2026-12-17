@@ -36,14 +36,14 @@ REGIONS = {
         "WM": "Mittelmeer", "EM": "Mittelmeer", "AD": "Mittelmeer", "AY": "Mittelmeer",
         "CF": "Mittelmeer", "CV": "Mittelmeer", "ML": "Mittelmeer",
         "CA": "Kanaren & Madeira", "LP": "Kanaren & Madeira", "SC": "Kanaren & Madeira",
-        "CB": "Karibik & Mittelamerika",
+        "CB": "Karibik & Mittelamerika", "MB": "Karibik & Mittelamerika",
         "NO": "Norwegen & Nordeuropa", "KE": "Norwegen & Nordeuropa",
         "BA": "Ostsee", "WA": "Ostsee",
         "PM": "Westeuropa & Atlantik", "HA": "Westeuropa & Atlantik", "BC": "Westeuropa & Atlantik",
         "LI": "Westeuropa & Atlantik", "FU": "Westeuropa & Atlantik",
         "IO": "Afrika & Indischer Ozean", "AF": "Afrika & Indischer Ozean",
         "CP": "Afrika & Indischer Ozean", "PL": "Afrika & Indischer Ozean",
-        "AS": "Asien", "YO": "Asien", "SI": "Asien",
+        "AS": "Asien", "YO": "Asien", "SI": "Asien", "TY": "Asien",
         "US": "Nordamerika", "NY": "Nordamerika",
         "LR": "Transreisen", "BG": "Transreisen", "WC": "Transreisen", "MI": "Transreisen",
         "SA": "Südamerika",
@@ -104,10 +104,15 @@ def build_data(con, today: date) -> dict:
         if t is None:
             continue
         i = day_idx[day]
+        if t["b"] == "Mein Schiff" and pp is not None and pp == pf:
+            pp = None   # Mein Schiff: Ab-Preis = Flugpreis heißt "nur mit Flug buchbar"
         t["pp"][i] = pp
         t["pf"][i] = pf
-        t["po"][i] = po
-        t["pb"][i] = pb
+        # Kabinenpreis unter dem Ab-Preis ist nicht vergleichbar (Mein Schiff liefert dann
+        # z. B. den Ab-Preis inkl. Flug und den Kabinenpreis ohne) -> nicht anzeigen
+        base = pp if pp is not None else pf
+        t["po"][i] = None if (po is not None and base is not None and po < base) else po
+        t["pb"][i] = None if (pb is not None and base is not None and pb < base) else pb
         if pp is not None or pf is not None:
             key = cabin if t["b"] == "Mein Schiff" else (tariff or "")
             label = cname or TARIFF_NAMES.get(tariff or "", tariff or "")
@@ -131,6 +136,8 @@ def build_data(con, today: date) -> dict:
         if last >= 0 and has_price(t, last):
             for key in ("pp", "pf", "po", "pb", "kc"):
                 t[key] = t[key][:last + 1]
+            if t["pp"][-1] is None:   # heute nur mit Flug buchbar -> durchgehend Flugpreise zeigen
+                t["pp"] = [None] * len(t["pp"])
             current.append(t)
 
     # Preis-Arrays am Anfang kürzen: nur ab erstem Auftauchen speichern
