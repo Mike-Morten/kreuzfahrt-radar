@@ -1,0 +1,18 @@
+name: AIDA-Erkundung
+on:
+  push:
+    paths: ["tools/aida_probe.py", ".github/workflows/probe.yml"]
+permissions:
+  contents: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install curl_cffi
+      - run: python tools/aida_probe.py || true
+      - run: |
+          git config user.name "github-actions"; git config user.email "actions@github.com"
+          git add -f probe && git commit -m "AIDA-Erkundung" && git pull --rebase && git push || true
