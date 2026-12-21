@@ -1,40 +1,26 @@
-"""Einmalige Erkundung: welche Kabinenpreise liefert AIDA? Ergebnis in probe/."""
-import json, re, pathlib
+"""Einmalige Erkundung, Runde 2: Aufbau von detail.cruise.json finden."""
+import re, pathlib
 from curl_cffi import requests
 out = pathlib.Path("probe"); out.mkdir(exist_ok=True)
-s = requests.Session(impersonate="firefox")
-s.headers.update({"Accept-Language": "de"})
-B = "https://aida.de"
-api = B + "/content/aida-search-and-booking/requests/search.cruise.json/size=3/p=1/sortCriteria=DepartureDate/sortDirection=Asc/pax[adults]=2/pax[juveniles]=0/pax[children]=0/pax[babies]=0.json"
+s = requests.Session(impersonate="firefox"); s.headers.update({"Accept-Language": "de"})
+B = "https://aida.de"; code = "PR07261223"
 log = []
-r = s.get(api, timeout=60); (out / "search.json").write_text(r.text, encoding="utf-8")
-data = r.json()
-v = data["cruiseItems"][0]["cruiseItemVariant"][0]
-code = v["journeyIdentifier"]
-log += [f"search {r.status_code}, variant keys: {sorted(v)}", f"code {code}"]
-for extra in ["cabinType=BALCONY", "cabinTypes=BALKON", "cabinCategory=B"]:
-    u = api.replace("/p=1/", f"/p=1/{extra}/")
-    rr = s.get(u, timeout=60)
-    log.append(f"{extra}: {rr.status_code} {rr.text[:200]!r}")
-detail = f"{B}/finden/{code}/PREMIUM?pax[adults]=2&pax[juveniles]=0&pax[children]=0&pax[babies]=0"
-rd = s.get(detail, timeout=60); (out / "detail.html").write_text(rd.text, encoding="utf-8")
-log.append(f"detail {rd.status_code} len {len(rd.text)}")
-urls = sorted(set(re.findall(r'["\'](/[^"\'\s]*(?:requests|api|\.json)[^"\'\s]*)["\']', rd.text)))
-log += ["URLs im HTML:"] + urls[:80]
-n = 0
-for m in re.finditer(r"(?i)balkon|meerblick|cabinCategor", rd.text):
-    log.append("CTX: " + rd.text[max(0, m.start()-150):m.end()+150].replace("\n", " "))
-    n += 1
-    if n > 60: break
-for js in sorted(set(re.findall(r'src="([^"]+\.js[^"]*)"', rd.text)))[:25]:
+rd = s.get(f"{B}/finden/{code}/PREMIUM?pax[adults]=2&pax[juveniles]=0&pax[children]=0&pax[babies]=0", timeout=60)
+for js in sorted(set(re.findall(r'src="([^"]+\.js[^"]*)"', rd.text)))[:40]:
     u = js if js.startswith("http") else B + js
-    try:
-        t = s.get(u, timeout=60).text
-    except Exception as e:
-        log.append(f"JS {u} {e}"); continue
-    for m in set(re.findall(r'["\'`](/content/aida-search-and-booking/[^"\'`]{3,160})', t)):
-        log.append(f"JS-EP {m}")
-    for m in set(re.findall(r'["\'`](/[a-z\-/]*(?:cabin|kabine|price|preis)[^"\'`]{0,120})', t, re.I)):
-        log.append(f"JS-CAB {m}")
-(out / "log.txt").write_text("\n".join(log), encoding="utf-8")
-print("\n".join(log[:60]))
+    t = s.get(u, timeout=60).text
+    for key in ("detail.cruise.json", "search.filter.json", "cabinCode", "cabinCategory"):
+        for m in list(re.finditer(re.escape(key), t))[:4]:
+            log.append(f"== {key} in {u.split('/')[-1][:50]}: " + t[max(0, m.start()-600):m.end()+500])
+P = "/content/aida-search-and-booking/requests/"
+pax = "pax[adults]=2/pax[juveniles]=0/pax[children]=0/pax[babies]=0"
+for path in [f"detail.cruise.json/journeyIdentifier={code}/{pax}.json",
+             f"detail.cruise.json/journeyIdentifier={code}/tariffType=PREMIUM/{pax}.json",
+             f"detail.cruise.json/journeyIdentifier={code}.json",
+             f"detail.cruise.json/{code}.json",
+             f"search.filter.json/{pax}.json",
+             f"search.singleCruise.json/journeyIdentifier={code}/{pax}.json"]:
+    r = s.get(B + P + path, timeout=60)
+    (out / (path.split("/")[0] + "_" + str(len(log)) + ".txt")).write_text(r.text[:400000], encoding="utf-8")
+    log.append(f"TRY {path}: {r.status_code} len {len(r.text)} {r.text[:300]!r}")
+(out / "log2.txt").write_text("\n\n".join(log), encoding="utf-8")
