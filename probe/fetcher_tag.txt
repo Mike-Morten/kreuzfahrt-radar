@@ -1,0 +1,1 @@
+cmp-subu-data-fetcher is-hidden" data-language="de" data-api-url="/content/aida-search-and-booking/requests/detail.cruise.json">
