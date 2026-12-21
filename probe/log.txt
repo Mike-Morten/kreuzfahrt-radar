@@ -1,0 +1,35 @@
+search 200, variant keys: ['amenities', 'amount', 'amountPerPerson', 'amountString', 'arrivalAirport', 'bookingLink', 'campaigns', 'currency', 'departureAirport', 'duration', 'endDate', 'flightDirection', 'flightIncluded', 'fromCity', 'imageUrl', 'information', 'journeyIdentifier', 'matches', 'notes', 'ship', 'shipVariation', 'startDate', 'targetPageVariant', 'tariffType', 'toCity', 'transCruise']
+code PR07261223
+cabinType=BALCONY: 400 ''
+cabinTypes=BALKON: 400 ''
+cabinCategory=B: 400 ''
+detail 200 len 212572
+URLs im HTML:
+/content/aida-search-and-booking/requests/cruise.details.dates.json
+/content/aida-search-and-booking/requests/detail.cruise.json
+CTX: display__section">             <h2 class="cmp-cabin-price-display__cabin-name">Kabinen</h2>         </div>     </div> </div>       </div> <div class="cabinCategoryOverview baseCfComponent contentfragment"><div class="v-hidden cmp-cabin-category-overview cmp-cabin-category-overview--wcag" id="cabinCategoryOvervi
+CTX: class="cabinCategoryOverview baseCfComponent contentfragment"><div class="v-hidden cmp-cabin-category-overview cmp-cabin-category-overview--wcag" id="cabinCategoryOverview-727be1634a" data-i18n='{         "tage": "Tage",         "mit": "Mit",         "aktionsangebot": "Aktionsangebot"      }' data-tracking-dela
+CTX: ="cmp-cabin-category-overview__teaser-template">         <li class="cmp-cabin-category-overview__teaser-list-item">             <div id="cabin-teaser-cabinCategoryOverview-727be1634a-{{cabinCode}}" class="cmp-cabin-category-overview__teaser cmp-cabin-category-overview__teaser--wcag" role="group" aria-labelledby
+CTX: e1634a-{{cabinCode}}" class="cmp-cabin-category-overview__teaser cmp-cabin-category-overview__teaser--wcag" role="group" aria-labelledby="cabin-title-cabinCategoryOverview-727be1634a-{{cabinCode}}" data-cabin="{{ cabinName }}" data-cabin-code="{{ cabinCode }}">                 <div class="cmp-cabin-category-ove
+CTX:           <span>Frühbucher-Rabatt pro Kabine</span>                         </div>                     </div>                     <h3 id="cabin-title-cabinCategoryOverview-727be1634a-{{cabinCode}}" class="cmp-cabin-category-overview__cabin-title">{{ cabinName }}</h3>                     <button class="cmp-cabin
+CTX: {{ cabinName }}</h3>                     <button class="cmp-cabin-category-overview__header" aria-haspopup="dialog" aria-controls="modal-cabin-teaser-cabinCategoryOverview-727be1634a-{{cabinCode}}">                         <span class="cmp-cabin-category-overview__header-label">Kabinendetails anzeigen</span>   
+CTX:                   </div>                         </div>                     </div>                 </div>                 <div id="modal-cabin-teaser-cabinCategoryOverview-727be1634a-{{cabinCode}}" class="cmp-cabin-category-overview__modal is--modal notoc--flag">                     <div class="cmp-cabin-catego
+CTX: 0" class="cmp-text">          <h2 style="	text-align: center; ">Entspannung in komfortablen, liebevoll ausgestatteten Kabinen</h2> <p>Ob Innen- oder Meerblickkabine, Balkonkabine oder eine unserer Suiten – unsere Kabinen an Bord von AIDA bieten Ihnen alles, was Sie für Ihren Traumurlaub auf hoher See zum Wo
+CTX: t">          <h2 style="	text-align: center; ">Entspannung in komfortablen, liebevoll ausgestatteten Kabinen</h2> <p>Ob Innen- oder Meerblickkabine, Balkonkabine oder eine unserer Suiten – unsere Kabinen an Bord von AIDA bieten Ihnen alles, was Sie für Ihren Traumurlaub auf hoher See zum Wohlfühlen benöt
+CTX: t Liebe zum Detail ausgestattet – je nach Kabinenkategorie mit besonderen Extras wie einer <b>Nespresso-Maschine</b> oder einer <b>Hängematte für den Balkon</b>.</li><li>Wir legen für jeden Gast ein 40x60 cm <b>Extra-Kopfkissen</b> für mehr Schlafkomfort in der Kabine bereit.</li><li>Jede Betthälfte ist e
+CTX: 1753770726645&amp;dpr=off&amp;fit=constrain 1600w" loading="lazy" class="cmp-image__image" itemprop="contentUrl" width="6720" height="4481" alt="AIDA Balkonkabine"/>                </div>        </div>               <div class="item2 image cmp-image-N"> <div data-cmp-is="image" data-cmp-widths="320,480,60
+CTX: 38&amp;dpr=off&amp;fit=constrain 1600w" loading="lazy" class="cmp-image__image" itemprop="contentUrl" width="7738" height="4353" alt="AIDA Kabine mit Balkon"/>                </div>        </div>      </div> </div> </div>        </div>       </div>               </div>       </div>               </div>   
+CTX: hre Kraft und Ausdauer in unserem <b>hochmodern ausgestatteten Fitnessbereich</b>.</li><li>Ob auf dem <b>Laufband, Crosstrainer oder Rudergerät</b> – Meerblick ist oft inklusive.</li><li>Nutzen und genießen Sie den <b>Außenbereich unseres Sportdecks</b> – z. B. beim Yoga am Morgen mit Meeresbrise.</li><li>Fü
+CTX: ing.</li><li>Nutzen Sie das<b> Sportaußendeck für Ballsportarten</b> wie Volleyball oder Basketball.</li><li>Klettern Sie an der <b>Boulderwand</b> – Meerblick auch hier inklusive.</li><li>Oder starten Sie draußen an Deck <b>auf unserem Jogging-Parcours</b> mit einem Lauf in den Tag.</li></ul>    </div>    
+CTX: 6&amp;dpr=off&amp;fit=constrain 1600w" loading="lazy" class="cmp-image__image" itemprop="contentUrl" width="8736" height="11648" alt="AIDA Kabine mit Balkon"/>                </div>        </div>                                  </div>     <div class="container-2">                                         
+JS-EP /content/aida-search-and-booking/requests/search.campaignteaser.json
+JS-EP /content/aida-search-and-booking/requests/typo3Token.json?tokenSubject=${t.customerNumber}&tokenType=club
+JS-EP /content/aida-search-and-booking/requests/search.cruise.json
+JS-EP /content/aida-search-and-booking/requests/typo3Token.json?tokenSubject=${this.userData.customerNumber}&tokenType=club
+JS-EP /content/aida-search-and-booking/requests/search.singleCruise.json
+JS-EP /content/aida-search-and-booking/requests/detail.content.json
+JS-EP /content/aida-search-and-booking/requests/search.campaign.json
+JS-EP /content/aida-search-and-booking/requests/detail.cruise.json
+JS-EP /content/aida-search-and-booking/requests/search.filter.json
+JS-EP /content/aida-search-and-booking/requests/cruise.details.dates.json
+JS-EP /content/aida-search-and-booking/requests/detail.cruise.json
