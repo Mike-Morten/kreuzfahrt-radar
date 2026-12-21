@@ -484,6 +484,8 @@ footer { color: var(--muted); font-size: 14px; padding: 20px 0 40px; border-top:
 </main>
 
 <footer>
+  <!-- Geplant-Hinweis: beim Einbau der AIDA-Kabinenpreise entfernen bzw. aktualisieren -->
+  <div class="wrap" id="geplant" style="margin-bottom:12px"><b>Demnächst:</b> Außen- und Balkonpreise auch für AIDA.</div>
   <div class="wrap" id="foot"></div>
 </footer>
 
@@ -1189,7 +1191,7 @@ footer { color: var(--muted); font-size: 14px; padding: 20px 0 40px; border-top:
         [5, 7, 10, 14, 21].map(function (n) { return opt(n, "höchstens " + n, w.nmax); }).join("") + "</select></div></div>" +
       "<div><span class='lab'>Budget pro Person</span><input id='wBudget' type='number' inputmode='numeric' min='0' step='100' placeholder='z. B. 1500' value='" + (w.budget || "") + "'></div>" +
       "<div><span class='lab'>Kabine</span><select id='wKab'>" + opt("any", "egal – günstigste", w.kabine || "any") + opt("outside", "Außenkabine", w.kabine) + opt("balcony", "Balkonkabine", w.kabine) +
-        "</select><div class='hint'>Außen- und Balkonpreise gibt es bisher nur für Mein Schiff.</div></div>";
+        "</select><div class='hint'>Außen- und Balkonpreise gibt es bisher nur für Mein Schiff – für AIDA kommen sie Ende Dezember dazu.</div></div>";
     $("wishDel").hidden = !wish;
     $("wishDlg").showModal();
   }
@@ -1268,7 +1270,7 @@ footer { color: var(--muted); font-size: 14px; padding: 20px 0 40px; border-top:
     if (mode === cabin) return;
     applyCabin(mode); store(false, "kr-cabin", mode);
     [].forEach.call($("cabinSeg").querySelectorAll("button"), function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-v") === mode); });
-    $("cabinNote").textContent = mode === "any" ? "" : "Außen- und Balkonpreise gibt es bisher nur für Mein Schiff.";
+    $("cabinNote").textContent = mode === "any" ? "" : "Außen- und Balkonpreise gibt es bisher nur für Mein Schiff – für AIDA kommen sie Ende Dezember dazu.";
     renderSections(); render(false);
   }
   [].forEach.call($("cmpSeg").querySelectorAll("button"), function (b) { b.setAttribute("aria-pressed", +b.getAttribute("data-v") === cmpDays); });
