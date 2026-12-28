@@ -23,12 +23,13 @@ import json
 import re
 import sys
 import time
+import zlib
 from datetime import date
 from pathlib import Path
 
 import requests
 
-from mein_schiff_tracker import SCRIPT_DIR, USER_AGENT, open_db, save_trips
+from mein_schiff_tracker import SCRIPT_DIR, USER_AGENT, gh_notice, gh_warning, open_db, save_trips
 
 BASE_URL = "https://aida.de"
 API_PATH = (
@@ -53,6 +54,16 @@ RETRY_WAITS = [10, 30, 90]
 DEBUG_FILE = SCRIPT_DIR / "letzte_fehlerantwort_aida.txt"
 
 BRAND = "AIDA"
+
+# Kabinenpreise: eigener Abruf je Reise, deshalb reihum ein Drittel pro Tag
+DETAIL_PATH = ("/content/aida-search-and-booking/requests/detail.cruise.json"
+               "/language=de/adults=2/juveniles=0/children=0/babies=0/JourneyIdentifier={code}.json")
+CABIN_ROTATION = 3          # jede Reise alle 3 Tage
+CABIN_PAUSE_SECONDS = 0.8
+CABIN_TIME_BUDGET = 18 * 60  # Sekunden; danach abbrechen, damit der Lauf nicht zu lang wird
+OUTSIDE_CODES = {"M"}                           # Meerblickkabine = Außenkabine
+BALCONY_CODES = {"B", "V", "K", "P", "D"}       # Balkon bzw. Veranda (ohne Suiten)
+SETTINGS_FILE = SCRIPT_DIR / "einstellungen.json"
 
 
 # --------------------------------------------------------------------------
@@ -228,6 +239,92 @@ class AidaClient:
         return groups, True
 
 
+def cabin_prices(detail: dict, flight: bool) -> tuple[int | None, int | None]:
+    """Günstigster Außen- und Balkonpreis p. P. aus detail.cruise.json.
+
+    flight=False: nur Preise ohne Flug, flight=True: nur Preise mit Flug
+    (passend zum Ab-Preis der Reise).
+    """
+    best = {"o": None, "b": None}
+    for c in detail.get("cabinItemsVariant") or []:
+        code = (c.get("cabinCode") or "").upper()
+        name = (c.get("cabinName") or "").lower()
+        if "suite" in name:
+            continue
+        kind = "o" if code in OUTSIDE_CODES else "b" if code in BALCONY_CODES else None
+        if kind is None:
+            continue
+        for tariff in c.values():
+            if not isinstance(tariff, dict) or "prices" not in tariff:
+                continue
+            for p in tariff.get("prices") or []:
+                v = p.get("amountPerPerson")
+                if v is None or bool(p.get("flightIncluded")) != flight:
+                    continue
+                if best[kind] is None or v < best[kind]:
+                    best[kind] = v
+    return best["o"], best["b"]
+
+
+def cabin_codes_for_today(rows: list[dict], today: date | None = None) -> list[str]:
+    """Reisen, deren Kabinenpreise heute abgefragt werden: ein Drittel reihum plus Merkliste."""
+    today = today or date.today()
+    slot = today.toordinal() % CABIN_ROTATION
+    merk = set()
+    if SETTINGS_FILE.exists():
+        try:
+            merk = set(json.loads(SETTINGS_FILE.read_text(encoding="utf-8")).get("merkliste") or [])
+        except ValueError:
+            pass
+    codes = [r["trip_code"] for r in rows
+             if r.get("price_pp") is not None or r.get("price_pp_with_flight") is not None]
+    first = [c for c in codes if c in merk]
+    rest = [c for c in codes if c not in merk and zlib.crc32(c.encode()) % CABIN_ROTATION == slot]
+    return first + rest
+
+
+def fetch_cabin_prices(client: "AidaClient", rows: list[dict]) -> dict[str, tuple]:
+    by_code = {r["trip_code"]: r for r in rows}
+    codes = cabin_codes_for_today(rows)
+    start, out, errors = time.monotonic(), {}, 0
+    for i, code in enumerate(codes):
+        if time.monotonic() - start > CABIN_TIME_BUDGET:
+            gh_warning(f"AIDA-Kabinenpreise: Zeitlimit erreicht nach {i} von {len(codes)} Reisen")
+            break
+        if errors >= 15:
+            gh_warning(f"AIDA-Kabinenpreise: Abbruch nach {errors} Fehlern ({i} von {len(codes)} Reisen)")
+            break
+        time.sleep(CABIN_PAUSE_SECONDS)
+        try:
+            r = client.session.get(BASE_URL + DETAIL_PATH.format(code=code), timeout=60)
+            if r.status_code in (403, 429) and client._switch_to_browser_fingerprint():
+                r = client.session.get(BASE_URL + DETAIL_PATH.format(code=code), timeout=60)
+            if r.status_code == 204:
+                continue
+            r.raise_for_status()
+            detail = json.loads(r.text)
+        except Exception:
+            errors += 1
+            continue
+        flight = by_code[code].get("price_pp") is None
+        po, pb = cabin_prices(detail, flight)
+        if po is not None or pb is not None:
+            out[code] = (po, pb)
+    gh_notice(f"AIDA-Kabinenpreise: {len(out)} von {len(codes)} Reisen abgefragt "
+              f"({round(time.monotonic() - start)} s)")
+    return out
+
+
+def save_cabin_prices(con, prices: dict[str, tuple], snapshot: date | None = None) -> int:
+    day = (snapshot or date.today()).isoformat()
+    n = 0
+    for code, (po, pb) in prices.items():
+        n += con.execute("UPDATE prices SET price_pp_outside = ?, price_pp_balcony = ? "
+                         "WHERE trip_code = ? AND snapshot_date = ?", (po, pb, code, day)).rowcount
+    con.commit()
+    return n
+
+
 # --------------------------------------------------------------------------
 # Kommandozeile
 # --------------------------------------------------------------------------
@@ -237,9 +334,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--db", default=str(SCRIPT_DIR / "preise.db"), help="Pfad zur SQLite-Datenbank")
     ap.add_argument("--offline", nargs="+", metavar="DATEI",
                     help="Gespeicherte Antworten der Schnittstelle (.json) einlesen")
+    ap.add_argument("--ohne-kabinen", action="store_true", help="Kabinenpreise nicht abfragen")
     args = ap.parse_args(argv)
 
     complete = True
+    client = None
     if args.offline:
         groups: list[dict] = []
         for f in args.offline:
@@ -247,12 +346,17 @@ def main(argv: list[str] | None = None) -> int:
             groups += data["cruiseItems"]
             print(f"{f}: {len(data['cruiseItems'])} Routen")
     else:
-        groups, complete = AidaClient().fetch_all()
+        client = AidaClient()
+        groups, complete = client.fetch_all()
 
     rows = flatten_results(groups)
     con = open_db(Path(args.db))
     n = save_trips(con, rows, flatten=lambda r: r, brand=BRAND)
     print(f"{n} AIDA-Abfahrten mit Preisen für {date.today().isoformat()} gespeichert in {args.db}")
+    if client is not None and not args.ohne_kabinen:
+        print("Kabinenpreise (Außen/Balkon):")
+        prices = fetch_cabin_prices(client, rows)
+        print(f"  -> {save_cabin_prices(con, prices)} Reisen mit Kabinenpreisen gespeichert")
     return 0 if complete else 2
 
 

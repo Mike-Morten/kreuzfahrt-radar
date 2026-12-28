@@ -140,6 +140,22 @@ def build_data(con, today: date) -> dict:
                 t["pp"] = [None] * len(t["pp"])
             current.append(t)
 
+    # AIDA-Kabinenpreise werden reihum nur alle 3 Tage abgefragt:
+    # letzten Wert bis zu 2 Sammeltage weiterführen (höchstens 3 Tage alt)
+    for t in current:
+        if t["b"] != "AIDA":
+            continue
+        for key in ("po", "pb"):
+            arr, last_v, age = t[key], None, 99
+            for i in range(len(arr)):
+                if arr[i] is not None:
+                    last_v, age = arr[i], 0
+                else:
+                    age += 1
+                    base = t["pp"][i] if t["pp"][i] is not None else t["pf"][i]
+                    if last_v is not None and age <= 2 and base is not None and last_v >= base:
+                        arr[i] = last_v
+
     # Preis-Arrays am Anfang kürzen: nur ab erstem Auftauchen speichern
     for t in current:
         first = next(i for i in range(len(days))
